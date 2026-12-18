@@ -3,6 +3,8 @@
 
 /* appearance */
 static const unsigned int borderpx  = 2;        /* border pixel of windows */
+static const int scalepreview	    = 4;
+static const int previewbar	    = 1;
 static const unsigned int snap      = 32;       /* snap pixel */
 /*defaults= 20, 10, 10, 30 */
 static const unsigned int gappih    = 3;       /* horiz inner gap between windows */
@@ -40,9 +42,17 @@ static const char *colors[][3] = {
     [SchemeSel]  = { col_cyn, col_bg,   col_mag   },
 };
 
+static const unsigned int baralpha = 0x00;
+static const unsigned int borderalpha = OPAQUE;
+static const unsigned int alphas[][3]      = {
+	/*               fg      bg        border     */
+	[SchemeNorm] = { OPAQUE, baralpha, borderalpha },
+	[SchemeSel]  = { OPAQUE, baralpha, borderalpha },
+};
+
 /* tagging */
 /* static const char *tags[] = { "", "󰊯", "", "", "󰙯", "󱇤", "", "󱘶", "󰧮" }; */
-static const char *tags[] = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
+static const char *tags[] = { "", "", "󰓓", "", "", "", "7", "8", "9" };
 
 static const Rule rules[] = {
 	/* xprop(1):
@@ -50,13 +60,13 @@ static const Rule rules[] = {
 	 *	WM_NAME(STRING) = title
 	 */
 	/* class            instance    title       tags mask     isfloating   monitor */
-	{ "Gimp",            NULL,       NULL,       0,            1,           -1 },
-    { "Google-chrome",   NULL,       NULL,       1 << 1,       0,           -1 },
-    { "Brave-browser",   NULL,       NULL,       1 << 1,       0,           -1 },
-	{ "firefox",         NULL,       NULL,       1 << 2,       0,           -1 },
-	{ "Slack",           NULL,       NULL,       1 << 3,       0,           -1 },
-	{ "discord",         NULL,       NULL,       1 << 4,       0,           -1 },
-	{ "kdenlive",        NULL,       NULL,       1 << 7,       0,           -1 },
+	{ "terminal",        NULL,       NULL,       0,            1,           -1 },
+    	{ "librewolf",       NULL,       NULL,       1 << 1,       0,           -1 },
+    	{ "Helium",          NULL,       NULL,       1 << 1,       0,           -1 },
+	{ "steam",           NULL,       NULL,       1 << 2,       0,           -1 },
+	{ "vesktop",         NULL,       NULL,       1 << 3,       0,           -1 },
+	{ "zed",             NULL,       NULL,       1 << 4,       0,           -1 },
+	{ "Thunar",          NULL,       NULL,       1 << 5,       0,           -1 },
 };
 
 /* layout(s) */
@@ -84,7 +94,8 @@ static const Layout layouts[] = {
        &((Keychord){1, {{MODKEY, KEY}},                                        view,           {.ui = 1 << TAG} }), \
        &((Keychord){1, {{MODKEY|ControlMask, KEY}},                            toggleview,     {.ui = 1 << TAG} }), \
        &((Keychord){1, {{MODKEY|ShiftMask, KEY}},                              tag,            {.ui = 1 << TAG} }), \
-       &((Keychord){1, {{MODKEY|ControlMask|ShiftMask, KEY}},                  toggletag,      {.ui = 1 << TAG} }),
+       &((Keychord){1, {{MODKEY|ControlMask|ShiftMask, KEY}},                  toggletag,      {.ui = 1 << TAG} }), \
+       &((Keychord){1, {{MODKEY|ControlMask|ShiftMask, KEY}},		       previewtag,     {.ui = TAG} }),
 
 /* helper for spawning shell commands in the pre dwm-5.0 fashion */
 #define SHCMD(cmd) { .v = (const char*[]){ "/bin/sh", "-c", cmd, NULL } }
@@ -92,8 +103,8 @@ static const Layout layouts[] = {
 /* commands */
 static char dmenumon[2] = "0"; /* component of dmenucmd, manipulated in spawn() */
 static const char *dmenucmd[] = { "dmenu_run", "-m", dmenumon, "-fn", dmenufont, "-nb", col_gray1, "-nf", col_gray3, "-sb", col_cyan, "-sf", col_gray4, NULL };
-static const char *termcmd[]  = { "st", NULL };
-static const char *firefoxcmd[]  = { "firefox-bin", NULL };
+static const char *termcmd[]  = { "ghostty", NULL };
+//static const char *firefoxcmd[]  = { "firefox-bin", NULL };
 static const char *slock[]    = { "slock", NULL };
 static const char *screenshotcmd[] = { "/bin/sh", "-c", "maim -s | xclip -selection clipboard -t image/png", NULL };
 static const char *rofi[]  = { "rofi", "-show", "drun", "-theme", "~/.config/rofi/config.rasi", NULL };
@@ -103,10 +114,10 @@ static Keychord *keychords[] = {
     /* key count, modifier/key sequence,            function,        argument */
 
     &((Keychord){1, {{MODKEY, XK_r}},               spawn,          {.v = dmenucmd } }),
-    &((Keychord){1, {{MODKEY, XK_Return}},          spawn,          {.v = termcmd } }),
+    &((Keychord){1, {{MODKEY, XK_t}},          spawn,          {.v = termcmd } }),
     &((Keychord){1, {{MODKEY, XK_l}},               spawn,          {.v = slock } }),
     &((Keychord){1, {{ControlMask, XK_Print}},      spawn,          {.v = screenshotcmd } }),
-    &((Keychord){1, {{MODKEY, XK_d}},               spawn,          {.v = rofi } }),
+    &((Keychord){1, {{MODKEY, XK_space}},               spawn,          {.v = rofi } }),
 
     &((Keychord){1, {{MODKEY, XK_b}},               togglebar,      {0} }),
     &((Keychord){1, {{MODKEY, XK_j}},               focusstack,     {.i = +1 } }),
@@ -124,15 +135,15 @@ static Keychord *keychords[] = {
     &((Keychord){1, {{MODKEY, XK_Tab}},             view,           {0} }),
     &((Keychord){1, {{MODKEY, XK_q}},               killclient,     {0} }),
 
-    &((Keychord){1, {{MODKEY|ShiftMask, XK_t}},     setlayout,      {.v = &layouts[0]} }),
-    // &((Keychord){1, {{MODKEY, XK_f}},               setlayout,      {.v = &layouts[1]} }),
+    &((Keychord){1, {{MODKEY|ShiftMask, XK_y}},     setlayout,      {.v = &layouts[0]} }),
+    &((Keychord){1, {{MODKEY, XK_f}},               setlayout,      {.v = &layouts[1]} }),
     &((Keychord){1, {{MODKEY, XK_m}},               setlayout,      {.v = &layouts[2]} }),
     &((Keychord){1, {{MODKEY, XK_c}},               setlayout,      {.v = &layouts[3]} }),
     &((Keychord){1, {{MODKEY, XK_o}},               setlayout,      {.v = &layouts[4]} }),
     &((Keychord){1, {{MODKEY|ShiftMask, XK_Return}},setlayout,      {0} }),
 
     &((Keychord){1, {{MODKEY|ShiftMask, XK_f}},     fullscreen,     {0} }),
-    &((Keychord){1, {{MODKEY|ShiftMask, XK_space}}, togglefloating, {0} }),
+    &((Keychord){1, {{MODKEY|ShiftMask, XK_d}}, togglefloating, {0} }),
 
     &((Keychord){1, {{MODKEY, XK_0}},               view,           {.ui = ~0 } }),
     &((Keychord){1, {{MODKEY|ShiftMask, XK_0}},     tag,            {.ui = ~0 } }),
@@ -141,7 +152,7 @@ static Keychord *keychords[] = {
     &((Keychord){1, {{MODKEY, XK_period}},          focusmon,       {.i = +1 } }),
     &((Keychord){1, {{MODKEY|ShiftMask, XK_comma}}, tagmon,         {.i = -1 } }),
     &((Keychord){1, {{MODKEY|ShiftMask, XK_period}},tagmon,         {.i = +1 } }),
-    &((Keychord){2, {{MODKEY, XK_space}, {0, XK_f}}, spawn, {.v = (const char*[]){"firefox", NULL}} }),
+    //&((Keychord){2, {{MODKEY, XK_space}, {0, XK_f}}, spawn, {.v = (const char*[]){"firefox", NULL}} }),
 
     // Keychords for navigating to tags (small hands/emacs pinky)
     &((Keychord){2, {{MODKEY, XK_space}, {0, XK_1}}, view, {.ui = 1 << 0} }),
@@ -178,8 +189,12 @@ static Keychord *keychords[] = {
     &((Keychord){1, {{MODKEY|ShiftMask,   XK_q}},   quit,           {0} }),
     &((Keychord){1, {{MODKEY|ControlMask, XK_r}},   quit,           {1} }),
 
-    &((Keychord){1, {{0, XF86XK_AudioRaiseVolume}}, spawn, {.v = (const char*[]){"pactl", "set-sink-volume", "@DEFAULT_SINK@", "+3%", NULL} } }),
-    &((Keychord){1, {{0, XF86XK_AudioLowerVolume}}, spawn, {.v = (const char*[]){"pactl", "set-sink-volume", "@DEFAULT_SINK@", "-3%", NULL} } }),
+    &((Keychord){1, {{0, XF86XK_AudioRaiseVolume}}, spawn, {.v = (const char*[]){"/bin/sh", "-c", "wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ && pkill -RTMIN+10 dwmblocks", NULL} } }),
+    &((Keychord){1, {{0, XF86XK_AudioLowerVolume}}, spawn, {.v = (const char*[]){"/bin/sh", "-c", "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- && pkill -RTMIN+10 dwmblocks", NULL} } }),
+    &((Keychord){1, {{0, XF86XK_AudioMute}},        spawn, {.v = (const char*[]){"/bin/sh", "-c", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle && pkill -RTMIN+10 dwmblocks", NULL} } }),
+    
+    &((Keychord){1, {{0, XF86XK_MonBrightnessUp}},  spawn, {.v = (const char*[]){"brightnessctl", "set", "5%+", NULL} } }),
+    &((Keychord){1, {{0, XF86XK_MonBrightnessDown}},spawn, {.v = (const char*[]){"brightnessctl", "set", "5%-", NULL} } }),
 };
 
 
@@ -197,4 +212,3 @@ static const Button buttons[] = {
 	{ ClkTagBar,            MODKEY,         Button1,        tag,            {0} },
 	{ ClkTagBar,            MODKEY,         Button3,        toggletag,      {0} },
 };
-
